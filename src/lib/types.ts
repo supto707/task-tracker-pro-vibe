@@ -15,7 +15,6 @@ export type Task = {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string; // ISO string
-  assignee: User | null;
 };
 
 export type Commitment = {

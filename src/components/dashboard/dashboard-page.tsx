@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import type { Task, User, Commitment, TaskStatus } from "@/lib/types";
-import { initialTasks, initialUsers, initialCommitments } from "@/lib/data";
+import { initialTasks, user, commitments } from "@/lib/data";
 import {
   Bell,
   GanttChartSquare,
@@ -65,9 +65,6 @@ const statusOrder: TaskStatus[] = ["In Progress", "To Do", "Completed"];
 
 export function DashboardPage() {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
-  const [users] = useState<User[]>(initialUsers);
-  const [commitments] = useState<Commitment[]>(initialCommitments);
-
   const [isScheduling, setIsScheduling] = useState(false);
   const [schedulerResult, setSchedulerResult] = useState<RescheduleTasksBasedOnAnalysisOutput["rescheduledTasks"] | null>(null);
   const [isSchedulerDialogOpen, setIsSchedulerDialogOpen] = useState(false);
@@ -156,7 +153,7 @@ export function DashboardPage() {
                 <DialogHeader>
                   <DialogTitle>Create a new task</DialogTitle>
                 </DialogHeader>
-                <CreateTaskForm users={users} onCreate={handleCreateTask} />
+                <CreateTaskForm onCreate={handleCreateTask} />
               </DialogContent>
             </Dialog>
 
@@ -173,8 +170,8 @@ export function DashboardPage() {
               <Bell className="h-4 w-4" />
             </Button>
             <Avatar className="h-8 w-8">
-              <AvatarImage src={users[2].avatar} alt={users[2].name} />
-              <AvatarFallback>{users[2].name.charAt(0)}</AvatarFallback>
+              <AvatarImage src={user.avatar} alt={user.name} />
+              <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
             </Avatar>
           </div>
         </header>
@@ -246,7 +243,6 @@ export function DashboardPage() {
                                 <TableHead>Status</TableHead>
                                 <TableHead>Priority</TableHead>
                                 <TableHead>Due Date</TableHead>
-                                <TableHead>Assignee</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -256,15 +252,6 @@ export function DashboardPage() {
                                     <TableCell><Badge variant="outline">{task.status}</Badge></TableCell>
                                     <TableCell className="capitalize">{task.priority}</TableCell>
                                     <TableCell>{format(parseISO(task.dueDate), 'MMM d, yyyy')}</TableCell>
-                                    <TableCell>
-                                        <div className="flex items-center gap-2">
-                                            <Avatar className="h-6 w-6">
-                                                <AvatarImage src={task.assignee?.avatar} />
-                                                <AvatarFallback>{task.assignee?.name.charAt(0)}</AvatarFallback>
-                                            </Avatar>
-                                            <span className="text-sm">{task.assignee?.name}</span>
-                                        </div>
-                                    </TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
@@ -284,7 +271,6 @@ export function DashboardPage() {
                                 <div className="absolute left-[30px] top-1/2 h-0.5 w-6 bg-border -translate-x-1/2"></div>
                                 <div className="flex-1">
                                     <p className="font-medium">{task.title}</p>
-                                    <p className="text-sm text-muted-foreground">{task.assignee?.name}</p>
                                 </div>
                                 <Badge variant={task.status === "Completed" ? "default" : "secondary"}>{task.status}</Badge>
                             </div>

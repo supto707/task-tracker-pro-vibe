@@ -1,7 +1,6 @@
 "use client";
 
 import type { Task } from "@/lib/types";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -90,17 +89,6 @@ export function TaskCard({ task }: TaskCardProps) {
               </span>
             </div>
           </div>
-          {task.assignee && (
-            <Avatar className="h-7 w-7">
-              <AvatarImage
-                src={task.assignee.avatar}
-                alt={task.assignee.name}
-              />
-              <AvatarFallback>
-                {task.assignee.name.charAt(0)}
-              </AvatarFallback>
-            </Avatar>
-          )}
         </div>
       </CardContent>
     </Card>

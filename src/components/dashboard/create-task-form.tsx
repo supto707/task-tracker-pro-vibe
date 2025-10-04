@@ -20,7 +20,7 @@ import { Calendar as CalendarIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { format, formatISO } from "date-fns"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import type { Task, User, TaskPriority, TaskStatus } from "@/lib/types"
+import type { Task, TaskPriority, TaskStatus } from "@/lib/types"
 
 const formSchema = z.object({
   title: z.string().min(2, {
@@ -31,15 +31,13 @@ const formSchema = z.object({
     required_error: "A due date is required.",
   }),
   priority: z.enum(["low", "medium", "high"]),
-  assigneeId: z.string().optional(),
 })
 
 interface CreateTaskFormProps {
-  users: User[];
   onCreate: (task: Task) => void;
 }
 
-export function CreateTaskForm({ users, onCreate }: CreateTaskFormProps) {
+export function CreateTaskForm({ onCreate }: CreateTaskFormProps) {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -50,7 +48,6 @@ export function CreateTaskForm({ users, onCreate }: CreateTaskFormProps) {
   })
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    const assignee = users.find(u => u.id === values.assigneeId) || null;
     const newTask: Task = {
         id: `task-${Date.now()}`,
         title: values.title,
@@ -58,7 +55,6 @@ export function CreateTaskForm({ users, onCreate }: CreateTaskFormProps) {
         status: 'To Do' as TaskStatus,
         priority: values.priority as TaskPriority,
         dueDate: formatISO(values.dueDate),
-        assignee,
     }
     onCreate(newTask)
   }
@@ -157,28 +153,6 @@ export function CreateTaskForm({ users, onCreate }: CreateTaskFormProps) {
             )}
             />
         </div>
-        <FormField
-          control={form.control}
-          name="assigneeId"
-          render={({ field }) => (
-              <FormItem>
-                  <FormLabel>Assignee</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                  <FormControl>
-                      <SelectTrigger>
-                      <SelectValue placeholder="Select a team member" />
-                      </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {users.map(user => (
-                        <SelectItem key={user.id} value={user.id}>{user.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                  </Select>
-                  <FormMessage />
-              </FormItem>
-          )}
-        />
         <Button type="submit" className="w-full">Create Task</Button>
       </form>
     </Form>

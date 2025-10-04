@@ -4,12 +4,7 @@ import { addDays, formatISO } from 'date-fns';
 
 const findImage = (id: string) => PlaceHolderImages.find(img => img.id === id)?.imageUrl || '';
 
-export const initialUsers: User[] = [
-  { id: 'user-1', name: 'Sarah Lee', avatar: findImage('user-1'), role: 'Designer' },
-  { id: 'user-2', name: 'Mike Johnson', avatar: findImage('user-2'), role: 'Developer' },
-  { id: 'user-3', name: 'Emily Chen', avatar: findImage('user-3'), role: 'Product Manager' },
-  { id: 'user-4', name: 'David Rodriguez', avatar: findImage('user-4'), role: 'QA' },
-];
+export const user: User = { id: 'user-3', name: 'Emily Chen', avatar: findImage('user-3'), role: 'Product Manager' };
 
 const now = new Date();
 
@@ -21,7 +16,6 @@ export const initialTasks: Task[] = [
     status: 'Completed',
     priority: 'high',
     dueDate: formatISO(addDays(now, -5)),
-    assignee: initialUsers[0],
   },
   {
     id: 'task-2',
@@ -30,7 +24,6 @@ export const initialTasks: Task[] = [
     status: 'In Progress',
     priority: 'high',
     dueDate: formatISO(addDays(now, 2)),
-    assignee: initialUsers[1],
   },
   {
     id: 'task-3',
@@ -39,7 +32,6 @@ export const initialTasks: Task[] = [
     status: 'In Progress',
     priority: 'medium',
     dueDate: formatISO(addDays(now, 7)),
-    assignee: initialUsers[2],
   },
   {
     id: 'task-4',
@@ -48,7 +40,6 @@ export const initialTasks: Task[] = [
     status: 'To Do',
     priority: 'high',
     dueDate: formatISO(addDays(now, 4)),
-    assignee: initialUsers[3],
   },
   {
     id: 'task-5',
@@ -57,7 +48,6 @@ export const initialTasks: Task[] = [
     status: 'To Do',
     priority: 'medium',
     dueDate: formatISO(addDays(now, 10)),
-    assignee: initialUsers[0],
   },
   {
     id: 'task-6',
@@ -66,7 +56,6 @@ export const initialTasks: Task[] = [
     status: 'To Do',
     priority: 'low',
     dueDate: formatISO(addDays(now, 20)),
-    assignee: initialUsers[1],
   },
    {
     id: 'task-7',
@@ -75,7 +64,6 @@ export const initialTasks: Task[] = [
     status: 'To Do',
     priority: 'medium',
     dueDate: formatISO(addDays(now, 1)),
-    assignee: initialUsers[2],
   },
   {
     id: 'task-8',
@@ -84,11 +72,10 @@ export const initialTasks: Task[] = [
     status: 'To Do',
     priority: 'high',
     dueDate: formatISO(addDays(now, 3)),
-    assignee: initialUsers[3],
   },
 ];
 
-export const initialCommitments: Commitment[] = [
+export const commitments: Commitment[] = [
     {
         id: 'commit-1',
         description: 'Team-wide sync meeting',
