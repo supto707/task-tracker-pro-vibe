@@ -8,6 +8,7 @@ import {
   GanttChartSquare,
   LayoutGrid,
   List,
+  LogOut,
   Moon,
   Plus,
   Sun,
@@ -68,7 +69,6 @@ import {
   useFirebase,
   useMemoFirebase,
   useUser,
-  initiateAnonymousSignIn,
   addDocumentNonBlocking,
   updateDocumentNonBlocking,
   deleteDocumentNonBlocking,
@@ -79,6 +79,7 @@ import { Switch } from '../ui/switch';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Checkbox } from '../ui/checkbox';
+import { useRouter } from 'next/navigation';
 
 
 const statusOrder: TaskStatus[] = ['In Progress', 'To Do', 'Completed'];
@@ -88,6 +89,7 @@ export function DashboardPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const { setTheme, theme } = useTheme();
+  const router = useRouter();
 
   const tasksCollection = useMemoFirebase(() => {
     if (!user) return null;
@@ -110,9 +112,9 @@ export function DashboardPage() {
 
   useEffect(() => {
     if (!isUserLoading && !user) {
-      initiateAnonymousSignIn(auth);
+      router.push('/auth');
     }
-  }, [isUserLoading, user, auth]);
+  }, [isUserLoading, user, router]);
 
   const handleCreateTask = (newTask: Omit<Task, 'id'>) => {
     if (!tasksCollection) return;
@@ -224,6 +226,15 @@ export function DashboardPage() {
     });
   };
 
+  const handleSignOut = async () => {
+    await auth.signOut();
+    router.push('/auth');
+    toast({
+        title: "Signed Out",
+        description: "You have been successfully signed out.",
+    })
+  }
+
   const { completedCount, progress, overdueTasks } = useMemo(() => {
     if (!tasks) return { completedCount: 0, progress: 0, overdueTasks: [] };
     const completed = tasks.filter(t => t.status === 'Completed').length;
@@ -250,6 +261,10 @@ export function DashboardPage() {
   }, [filteredTasks, showCompleted]);
 
   const displayTasks = filteredTasks ?? [];
+
+  if (isUserLoading || !user) {
+    return <div className="flex items-center justify-center min-h-screen">Loading...</div>
+  }
 
   return (
     <TooltipProvider>
@@ -298,10 +313,20 @@ export function DashboardPage() {
             <Button variant="ghost" size="icon" className="rounded-full" onClick={() => toast({ title: "No new notifications", description: "You're all caught up!"})}>
               <Bell className="h-4 w-4" />
             </Button>
-            <Avatar className="h-8 w-8">
-              <AvatarImage src={user?.photoURL || undefined} />
-              <AvatarFallback>{user?.isAnonymous ? 'A' : 'U'}</AvatarFallback>
-            </Avatar>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Avatar className="h-8 w-8 cursor-pointer">
+                  <AvatarImage src={user?.photoURL || undefined} />
+                  <AvatarFallback>{user.email?.[0].toUpperCase() || 'U'}</AvatarFallback>
+                </Avatar>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={handleSignOut}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Sign Out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
