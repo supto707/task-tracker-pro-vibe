@@ -11,7 +11,7 @@ import {
   MoreVertical,
   Calendar as CalendarIcon,
 } from "lucide-react";
-import { format, formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow, isPast } from "date-fns";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,7 +32,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+} from "@/components/ui/alert-dialog";
+import { Checkbox } from "../ui/checkbox";
 
 interface TaskCardProps {
   task: Task;
@@ -55,7 +56,7 @@ const statusColors = {
 
 export function TaskCard({ task, onEdit, onDelete, onStatusChange }: TaskCardProps) {
   const dueDate = new Date(task.dueDate);
-  const isOverdue = new Date() > dueDate && task.status !== "Completed";
+  const isOverdue = isPast(dueDate) && task.status !== "Completed";
 
   const canChangeTo = (newStatus: TaskStatus): boolean => {
     if (task.status === 'Completed') return false;
@@ -65,69 +66,82 @@ export function TaskCard({ task, onEdit, onDelete, onStatusChange }: TaskCardPro
 
   return (
     <Card className="group transition-all hover:shadow-md hover:shadow-primary/20 hover:-translate-y-1">
-      <CardHeader className="flex flex-row items-center justify-between p-4">
-        <div className="flex items-center gap-2">
-          {priorityIcons[task.priority]}
-          <CardTitle className="text-base font-medium leading-none font-headline">
-            {task.title}
-          </CardTitle>
+      <CardHeader className="flex flex-row items-start justify-between p-4">
+        <div className="flex items-start gap-3">
+          <Checkbox 
+            id={`task-${task.id}`} 
+            className="mt-1"
+            checked={task.status === 'Completed'}
+            onCheckedChange={(checked) => onStatusChange(checked ? 'Completed' : 'In Progress')}
+            disabled={task.status === 'Completed'}
+          />
+          <div className="space-y-1">
+            <CardTitle className="text-base font-medium leading-none font-headline">
+              {task.title}
+            </CardTitle>
+             <p className="text-sm text-muted-foreground">
+                {task.description}
+            </p>
+          </div>
         </div>
-        <AlertDialog>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity focus:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2">
-                <MoreVertical className="h-4 w-4" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Change Status</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuItem 
-                    disabled={!canChangeTo('To Do')}
-                    onClick={() => onStatusChange('To Do')}>
-                      To Do
-                  </DropdownMenuItem>
-                  <DropdownMenuItem 
-                    disabled={!canChangeTo('In Progress')}
-                    onClick={() => onStatusChange('In Progress')}>
-                      In Progress
-                  </DropdownMenuItem>
-                  <DropdownMenuItem 
-                    disabled={!canChangeTo('Completed')}
-                    onClick={() => onStatusChange('Completed')}>
-                      Completed
-                  </DropdownMenuItem>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-              <DropdownMenuSeparator />
-              <AlertDialogTrigger asChild>
-                <DropdownMenuItem className="text-destructive">
-                  Delete
-                </DropdownMenuItem>
-              </AlertDialogTrigger>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This action cannot be undone. This will permanently delete this task
-                from our servers.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={onDelete}>Continue</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <div className="flex items-center gap-2">
+            <div className="flex items-center">
+                {priorityIcons[task.priority]}
+            </div>
+            <AlertDialog>
+                <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <button className="rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity focus:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2">
+                    <MoreVertical className="h-4 w-4" />
+                    </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
+                    <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>Change Status</DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                        <DropdownMenuItem 
+                        disabled={!canChangeTo('To Do')}
+                        onClick={() => onStatusChange('To Do')}>
+                            To Do
+                        </DropdownMenuItem>
+                        <DropdownMenuItem 
+                        disabled={!canChangeTo('In Progress')}
+                        onClick={() => onStatusChange('In Progress')}>
+                            In Progress
+                        </DropdownMenuItem>
+                        <DropdownMenuItem 
+                        disabled={!canChangeTo('Completed')}
+                        onClick={() => onStatusChange('Completed')}>
+                            Completed
+                        </DropdownMenuItem>
+                    </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    <DropdownMenuSeparator />
+                    <AlertDialogTrigger asChild>
+                    <DropdownMenuItem className="text-destructive">
+                        Delete
+                    </DropdownMenuItem>
+                    </AlertDialogTrigger>
+                </DropdownMenuContent>
+                </DropdownMenu>
+                <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                    This action cannot be undone. This will permanently delete this task
+                    from our servers.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={onDelete}>Continue</AlertDialogAction>
+                </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
       </CardHeader>
       <CardContent className="p-4 pt-0">
-        <p className="text-sm text-muted-foreground mb-4">
-          {task.description}
-        </p>
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <Badge

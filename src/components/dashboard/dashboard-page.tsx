@@ -3,11 +3,14 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import type { Task, Commitment, TaskStatus } from '@/lib/types';
 import {
+  AlertCircle,
   Bell,
   GanttChartSquare,
   LayoutGrid,
   List,
+  Moon,
   Plus,
+  Sun,
   Wand2,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -57,7 +60,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { rescheduleTasksBasedOnAnalysis } from '@/ai/flows/reschedule-tasks-based-on-analysis';
 import type { RescheduleTasksBasedOnAnalysisOutput } from '@/ai/flows/reschedule-tasks-based-on-analysis';
-import { format, parseISO } from 'date-fns';
+import { format, isPast, parseISO } from 'date-fns';
 import { CreateTaskForm } from './create-task-form';
 import { EditTaskForm } from './edit-task-form';
 import {
@@ -71,6 +74,12 @@ import {
   deleteDocumentNonBlocking,
 } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
+import { useTheme } from 'next-themes';
+import { Switch } from '../ui/switch';
+import { Label } from '../ui/label';
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
+import { Checkbox } from '../ui/checkbox';
+
 
 const statusOrder: TaskStatus[] = ['In Progress', 'To Do', 'Completed'];
 
@@ -78,6 +87,7 @@ export function DashboardPage() {
   const { firestore, auth } = useFirebase();
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
+  const { setTheme, theme } = useTheme();
 
   const tasksCollection = useMemoFirebase(() => {
     if (!user) return null;
@@ -96,6 +106,7 @@ export function DashboardPage() {
   const [isSchedulerDialogOpen, setIsSchedulerDialogOpen] = useState(false);
   const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [showCompleted, setShowCompleted] = useState(true);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -142,23 +153,23 @@ export function DashboardPage() {
     if (!task) return;
     const currentStatus = task.status;
 
-    if (currentStatus === 'Completed') {
-      toast({
-        variant: "destructive",
-        title: "Invalid Status Change",
-        description: "Completed tasks cannot be changed to any other status.",
-      });
-      return;
-    }
-
-    if (currentStatus === 'In Progress' && newStatus === 'To Do') {
-      toast({
-        variant: "destructive",
-        title: "Invalid Status Change",
-        description: "In-progress tasks cannot be moved back to 'To Do'.",
-      });
-      return;
-    }
+    if (currentStatus === 'Completed' && newStatus !== 'Completed') {
+        toast({
+          variant: "destructive",
+          title: "Invalid Status Change",
+          description: "Completed tasks cannot be changed to any other status.",
+        });
+        return;
+      }
+  
+      if (currentStatus === 'In Progress' && newStatus === 'To Do') {
+        toast({
+          variant: "destructive",
+          title: "Invalid Status Change",
+          description: "In-progress tasks cannot be moved back to 'To Do'.",
+        });
+        return;
+      }
 
     const taskDocRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
     updateDocumentNonBlocking(taskDocRef, { status: newStatus });
@@ -213,24 +224,32 @@ export function DashboardPage() {
     });
   };
 
-  const { completedCount, progress } = useMemo(() => {
-    if (!tasks) return { completedCount: 0, progress: 0 };
+  const { completedCount, progress, overdueTasks } = useMemo(() => {
+    if (!tasks) return { completedCount: 0, progress: 0, overdueTasks: [] };
     const completed = tasks.filter(t => t.status === 'Completed').length;
+    const overdue = tasks.filter(t => t.status !== 'Completed' && isPast(parseISO(t.dueDate)));
     return {
       completedCount: completed,
       progress: tasks.length > 0 ? (completed / tasks.length) * 100 : 0,
+      overdueTasks: overdue
     };
   }, [tasks]);
 
-  const tasksByStatus = useMemo(() => {
+  const filteredTasks = useMemo(() => {
     if (!tasks) return [];
+    if (showCompleted) return tasks;
+    return tasks.filter(task => task.status !== 'Completed');
+  }, [tasks, showCompleted]);
+
+  const tasksByStatus = useMemo(() => {
+    if (!filteredTasks) return [];
     return statusOrder.map(status => ({
       title: status,
-      tasks: tasks.filter(task => task.status === status),
-    }));
-  }, [tasks]);
+      tasks: filteredTasks.filter(task => task.status === status),
+    })).filter(group => showCompleted || group.title !== 'Completed');
+  }, [filteredTasks, showCompleted]);
 
-  const displayTasks = tasks ?? [];
+  const displayTasks = filteredTasks ?? [];
 
   return (
     <TooltipProvider>
@@ -240,7 +259,18 @@ export function DashboardPage() {
             <Logo className="h-6 w-6 text-primary" />
             <h1 className="text-lg font-headline">Tubs Task Tracker</h1>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-4">
+             <Tooltip>
+                <TooltipTrigger asChild>
+                    <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+                        {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                    </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                    <p>Toggle Theme</p>
+                </TooltipContent>
+            </Tooltip>
+
             <Dialog open={isCreateTaskOpen} onOpenChange={setIsCreateTaskOpen}>
               <DialogTrigger asChild>
                 <Button size="sm" className="gap-1" disabled={!user}>
@@ -276,11 +306,21 @@ export function DashboardPage() {
         </header>
 
         <main className="flex-1 p-4 sm:p-6">
+            {overdueTasks.length > 0 && (
+                <Alert variant="destructive" className="mb-6">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Overdue Tasks!</AlertTitle>
+                    <AlertDescription>
+                        You have {overdueTasks.length} task(s) past their due date. Consider rescheduling them.
+                    </AlertDescription>
+                </Alert>
+            )}
+
           <Card className="mb-6">
             <CardHeader>
               <CardTitle>Project Progress</CardTitle>
               <CardDescription>
-                You've completed {completedCount} out of {displayTasks.length}{' '}
+                You've completed {completedCount} out of {tasks?.length || 0}{' '}
                 tasks.
               </CardDescription>
             </CardHeader>
@@ -302,7 +342,11 @@ export function DashboardPage() {
                   <GanttChartSquare className="h-4 w-4" /> Timeline
                 </TabsTrigger>
               </TabsList>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-4">
+                <div className="flex items-center space-x-2">
+                    <Switch id="show-completed" checked={showCompleted} onCheckedChange={setShowCompleted}/>
+                    <Label htmlFor="show-completed">Show Completed</Label>
+                </div>
                 <Select defaultValue="priority">
                   <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Sort by" />
@@ -363,6 +407,7 @@ export function DashboardPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead className='w-[40px]'></TableHead>
                       <TableHead>Task</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Priority</TableHead>
@@ -373,7 +418,7 @@ export function DashboardPage() {
                     {isUserLoading || areTasksLoading ? (
                       <TableRow>
                         <TableCell
-                          colSpan={4}
+                          colSpan={5}
                           className="h-24 text-center"
                         >
                           Loading tasks...
@@ -382,6 +427,13 @@ export function DashboardPage() {
                     ) : displayTasks.length > 0 ? (
                       displayTasks.map(task => (
                         <TableRow key={task.id}>
+                           <TableCell>
+                            <Checkbox 
+                                checked={task.status === 'Completed'}
+                                onCheckedChange={(checked) => handleUpdateTaskStatus(task.id, checked ? 'Completed' : 'In Progress')}
+                                disabled={task.status === 'Completed'}
+                            />
+                          </TableCell>
                           <TableCell className="font-medium">
                             {task.title}
                           </TableCell>
@@ -399,7 +451,7 @@ export function DashboardPage() {
                     ) : (
                       <TableRow>
                         <TableCell
-                          colSpan={4}
+                          colSpan={5}
                           className="h-24 text-center"
                         >
                           No tasks created yet.
