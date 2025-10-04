@@ -78,6 +78,7 @@ import {
   addDocumentNonBlocking,
   updateDocumentNonBlocking,
   deleteDocumentNonBlocking,
+  initiateSignOut,
 } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { useTheme } from 'next-themes';
@@ -96,6 +97,12 @@ export function DashboardPage() {
   const { toast } = useToast();
   const { setTheme, theme } = useTheme();
   const router = useRouter();
+
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   const tasksCollection = useMemoFirebase(() => {
     if (!user) return null;
@@ -207,9 +214,23 @@ export function DashboardPage() {
     }
   };
 
+  const applyScheduledChanges = () => {
+    if (!schedulerResult || !user) return;
+    schedulerResult.forEach(item => {
+      const taskDocRef = doc(firestore, 'users', user.uid, 'tasks', item.id);
+      updateDocumentNonBlocking(taskDocRef, { dueDate: item.newDueDate });
+    });
+    setSchedulerResult(null);
+    setIsSchedulerDialogOpen(false);
+    toast({
+        title: "Schedule Updated",
+        description: "Your tasks have been successfully rescheduled.",
+    });
+  };
+
   const handleSignOut = async () => {
     if (!auth) return;
-    await auth.signOut();
+    initiateSignOut(auth);
     router.push('/auth');
     toast({
         title: "Signed Out",
@@ -218,7 +239,7 @@ export function DashboardPage() {
   }
 
   const { completedCount, progress, overdueTasks } = useMemo(() => {
-    if (!tasks) return { completedCount: 0, progress: 0, overdueTasks: [] };
+    if (!tasks || !isClient) return { completedCount: 0, progress: 0, overdueTasks: [] };
     const completed = tasks.filter(t => t.status === 'Completed').length;
     const overdue = tasks.filter(t => t.status !== 'Completed' && isPast(parseISO(t.dueDate)));
     return {
@@ -226,7 +247,7 @@ export function DashboardPage() {
       progress: tasks.length > 0 ? (completed / tasks.length) * 100 : 0,
       overdueTasks: overdue
     };
-  }, [tasks]);
+  }, [tasks, isClient]);
 
   const filteredTasks = useMemo(() => {
     if (!tasks) return [];
@@ -244,7 +265,7 @@ export function DashboardPage() {
 
   const displayTasks = filteredTasks ?? [];
 
-  if (isUserLoading || !user) {
+  if (isUserLoading || !user || !isClient) {
     return <div className="flex items-center justify-center min-h-screen">Loading...</div>
   }
 

@@ -38,7 +38,12 @@ export default function AuthPage() {
   const router = useRouter();
   const { toast } = useToast();
 
+  const [isClient, setIsClient] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   const loginForm = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
@@ -78,7 +83,7 @@ export default function AuthPage() {
     // The onAuthStateChanged listener will handle redirection
   };
   
-  if (isUserLoading || user) {
+  if (!isClient || isUserLoading || user) {
     return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
   }
 
