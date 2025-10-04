@@ -27,12 +27,13 @@ const loginSchema = z.object({
 });
 
 const signupSchema = z.object({
+  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email({ message: 'Invalid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
 });
 
 export default function AuthPage() {
-  const { auth } = useFirebase();
+  const { auth, firestore } = useFirebase();
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
@@ -46,7 +47,7 @@ export default function AuthPage() {
 
   const signupForm = useForm<z.infer<typeof signupSchema>>({
     resolver: zodResolver(signupSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { name: '', email: '', password: '' },
   });
 
   useEffect(() => {
@@ -56,6 +57,7 @@ export default function AuthPage() {
   }, [user, isUserLoading, router]);
 
   const onLoginSubmit = (values: z.infer<typeof loginSchema>) => {
+    if (!auth) return;
     setIsSubmitting(true);
     initiateEmailSignIn(auth, values.email, values.password);
     toast({
@@ -66,8 +68,9 @@ export default function AuthPage() {
   };
 
   const onSignupSubmit = (values: z.infer<typeof signupSchema>) => {
+    if (!auth || !firestore) return;
     setIsSubmitting(true);
-    initiateEmailSignUp(auth, values.email, values.password);
+    initiateEmailSignUp(auth, firestore, values.email, values.password, values.name);
     toast({
         title: "Creating Account...",
         description: "You will be signed in and redirected shortly.",
@@ -146,6 +149,19 @@ export default function AuthPage() {
             <CardContent>
               <Form {...signupForm}>
                 <form onSubmit={signupForm.handleSubmit(onSignupSubmit)} className="space-y-4">
+                  <FormField
+                    control={signupForm.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="John Doe" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                   <FormField
                     control={signupForm.control}
                     name="email"

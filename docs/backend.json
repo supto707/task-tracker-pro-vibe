@@ -45,7 +45,7 @@
       "required": [
         "id",
         "title",
-        "dueDate",
+a       "dueDate",
         "priority",
         "status"
       ]
@@ -71,7 +71,9 @@
         }
       },
       "required": [
-        "id"
+        "id",
+        "name",
+        "email"
       ]
     }
   },

@@ -5,10 +5,13 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
+  updateProfile,
   // Assume getAuth and app are initialized elsewhere
 } from 'firebase/auth';
+import { Firestore, doc } from 'firebase/firestore';
 import { errorEmitter } from './error-emitter';
 import { FirestorePermissionError } from './errors';
+import { setDocumentNonBlocking } from './non-blocking-updates';
 
 
 /** Initiate anonymous sign-in (non-blocking). */
@@ -30,9 +33,21 @@ export function initiateAnonymousSignIn(authInstance: Auth): void {
 }
 
 /** Initiate email/password sign-up (non-blocking). */
-export function initiateEmailSignUp(authInstance: Auth, email: string, password: string): void {
+export function initiateEmailSignUp(authInstance: Auth, firestore: Firestore, email: string, password: string, name: string): void {
   // CRITICAL: Call createUserWithEmailAndPassword directly. Do NOT use 'await createUserWithEmailAndPassword(...)'.
   createUserWithEmailAndPassword(authInstance, email, password)
+  .then(userCredential => {
+    const user = userCredential.user;
+    // Update the user's profile with their name
+    updateProfile(user, { displayName: name });
+    
+    // Also, save user info to Firestore
+    const userDocRef = doc(firestore, 'users', user.uid);
+    setDocumentNonBlocking(userDocRef, {
+        name: name,
+        email: user.email
+    }, { merge: true });
+  })
   .catch(error => {
     errorEmitter.emit(
       'permission-error',

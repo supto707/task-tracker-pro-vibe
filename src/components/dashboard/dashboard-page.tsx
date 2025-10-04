@@ -207,32 +207,8 @@ export function DashboardPage() {
     }
   };
 
-  const applyScheduledChanges = () => {
-    if (!schedulerResult || !user) return;
-
-    schedulerResult.forEach(rescheduledTask => {
-      if (rescheduledTask.id) {
-        const taskDocRef = doc(
-          firestore,
-          'users',
-          user.uid,
-          'tasks',
-          rescheduledTask.id
-        );
-        updateDocumentNonBlocking(taskDocRef, {
-          dueDate: rescheduledTask.newDueDate,
-        });
-      }
-    });
-
-    setIsSchedulerDialogOpen(false);
-    toast({
-      title: 'Schedule Updated',
-      description: 'Your tasks have been successfully rescheduled by the AI.',
-    });
-  };
-
   const handleSignOut = async () => {
+    if (!auth) return;
     await auth.signOut();
     router.push('/auth');
     toast({
@@ -323,7 +299,7 @@ export function DashboardPage() {
               <DropdownMenuTrigger asChild>
                 <Avatar className="h-8 w-8 cursor-pointer">
                   <AvatarImage src={user?.photoURL || undefined} />
-                  <AvatarFallback>{user.email?.[0].toUpperCase() || 'U'}</AvatarFallback>
+                  <AvatarFallback>{user.displayName?.[0].toUpperCase() || user.email?.[0].toUpperCase() || 'U'}</AvatarFallback>
                 </Avatar>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -346,6 +322,13 @@ export function DashboardPage() {
                     </AlertDescription>
                 </Alert>
             )}
+          
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight">Welcome back, {user.displayName || 'User'}!</h2>
+              <p className="text-muted-foreground">Here's your task dashboard for today.</p>
+            </div>
+          </div>
 
           <Card className="mb-6">
             <CardHeader>
