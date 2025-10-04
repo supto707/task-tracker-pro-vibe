@@ -5,13 +5,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import {
-  ChevronDown,
-  ChevronUp,
-  Minus,
   MoreVertical,
   Calendar as CalendarIcon,
 } from "lucide-react";
-import { format, formatDistanceToNow, isPast } from "date-fns";
+import { format, formatDistanceToNow, isPast, parseISO } from "date-fns";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,20 +39,20 @@ interface TaskCardProps {
   onStatusChange: (status: TaskStatus) => void;
 }
 
-const priorityIcons = {
-  high: <ChevronUp className="h-4 w-4 text-red-500" />,
-  medium: <Minus className="h-4 w-4 text-yellow-500" />,
-  low: <ChevronDown className="h-4 w-4 text-green-500" />,
-};
-
 const statusColors = {
   "To Do": "bg-gray-500/20 text-gray-400 border-gray-500/30",
   "In Progress": "bg-blue-500/20 text-blue-400 border-blue-500/30",
   Completed: "bg-green-500/20 text-green-400 border-green-500/30",
 };
 
+const priorityStyles = {
+  high: "bg-red-500/20 text-red-400 border-red-500/30 capitalize",
+  medium: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30 capitalize",
+  low: "bg-green-500/20 text-green-400 border-green-500/30 capitalize",
+};
+
 export function TaskCard({ task, onEdit, onDelete, onStatusChange }: TaskCardProps) {
-  const dueDate = new Date(task.dueDate);
+  const dueDate = parseISO(task.dueDate);
   const isOverdue = isPast(dueDate) && task.status !== "Completed";
 
   const canChangeTo = (newStatus: TaskStatus): boolean => {
@@ -85,9 +82,6 @@ export function TaskCard({ task, onEdit, onDelete, onStatusChange }: TaskCardPro
           </div>
         </div>
         <div className="flex items-center gap-2">
-            <div className="flex items-center">
-                {priorityIcons[task.priority]}
-            </div>
             <AlertDialog>
                 <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -164,6 +158,9 @@ export function TaskCard({ task, onEdit, onDelete, onStatusChange }: TaskCardPro
               </span>
             </div>
           </div>
+          <Badge className={cn("rounded-md border text-xs font-normal", priorityStyles[task.priority])}>
+            {task.priority}
+          </Badge>
         </div>
       </CardContent>
     </Card>
