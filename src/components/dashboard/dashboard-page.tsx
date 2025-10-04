@@ -275,7 +275,7 @@ export function DashboardPage() {
         <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur sm:px-6">
           <div className="flex items-center gap-2 font-semibold">
             <Logo className="h-6 w-6 text-primary" />
-            <h1 className="text-lg font-headline">Tubs Task Tracker</h1>
+            <h1 className="text-lg font-headline">Task Tracker Pro</h1>
           </div>
           <div className="ml-auto flex items-center gap-4">
              <Tooltip>

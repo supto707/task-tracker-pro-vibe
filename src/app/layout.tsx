@@ -5,7 +5,7 @@ import { FirebaseClientProvider } from '@/firebase';
 import { ThemeProvider } from '@/components/theme-provider';
 
 export const metadata: Metadata = {
-  title: 'Tubs Task Tracker',
+  title: 'Task Tracker Pro',
   description: 'A modern task tracker with AI-powered scheduling.',
 };
 

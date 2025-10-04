@@ -91,7 +91,7 @@ export default function AuthPage() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
         <div className="flex items-center gap-2 font-semibold mb-8">
             <Logo className="h-8 w-8 text-primary" />
-            <h1 className="text-2xl font-headline">Tubs Task Tracker</h1>
+            <h1 className="text-2xl font-headline">Task Tracker Pro</h1>
         </div>
       <Tabs defaultValue="login" className="w-full max-w-sm">
         <TabsList className="grid w-full grid-cols-2">
