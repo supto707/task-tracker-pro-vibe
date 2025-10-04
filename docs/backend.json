@@ -1,0 +1,123 @@
+{
+  "entities": {
+    "Task": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Task",
+      "type": "object",
+      "description": "Represents a task in the task tracking application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Task entity."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the task."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "The date when the task is due.",
+          "format": "date-time"
+        },
+        "priority": {
+          "type": "string",
+          "description": "Priority level of the task (e.g., High, Medium, Low)."
+        },
+        "status": {
+          "type": "string",
+          "description": "Current status of the task (e.g., To Do, In Progress, Completed)."
+        },
+        "assigneeId": {
+          "type": "string",
+          "description": "Reference to User entity that the task is assigned to. (Relationship: User 1:N Task)"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "dueDate",
+        "priority",
+        "status",
+        "assigneeId"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user in the task tracking application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "description": "Role of the user within the application."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "role"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile data. Only the user can read/write their own profile.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/tasks/{taskId}",
+        "definition": {
+          "entityName": "Task",
+          "schema": {
+            "$ref": "#/backend/entities/Task"
+          },
+          "description": "Stores tasks owned by the user. Only the user can read/write their own tasks. ",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user (owner of the tasks)."
+            },
+            {
+              "name": "taskId",
+              "description": "The unique identifier for the task."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "This design prioritizes user-owned task data using hierarchical paths to ensure strong ownership and simple security rules. Tasks are stored within the user's document, enabling path-based security. There are no global collections for tasks. This structure enforces Authorization Independence (no `get()` calls in rules) by ensuring all authorization context is derived from the path (`/users/{userId}/tasks/{taskId}`). QAPs are supported via path-based access control, allowing secure list operations for a user's own tasks."
+  }
+}

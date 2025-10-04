@@ -1,0 +1,84 @@
+/**
+ * @fileoverview Firestore Security Rules for Task Tracking App
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model. Each user has a dedicated
+ * document in `/users/{userId}`, and all tasks are stored as subcollections
+ * under their respective user document (`/users/{userId}/tasks/{taskId}`).
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores user profile information.
+ * - /users/{userId}/tasks/{taskId}: Stores task data for each user.
+ *
+ * Key Security Decisions:
+ * - Users can only access their own profile data and tasks.
+ * - Listing all users is disallowed for privacy reasons.
+ * - Schema enforcement is relaxed to allow for rapid prototyping, but
+ *   authorization-critical fields (like `assigneeId` in tasks and `id` in users)
+ *   are validated for consistency with the path.
+ * - Data required for authorization decisions (like ownership) is denormalized
+ *   directly onto the documents to avoid costly `get()` calls.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Controls access to user profile data.
+     * @path /users/{userId}
+     * @allow (create) Authenticated user can create their own profile.
+     * @allow (get) Authenticated user can read their own profile.
+     * @allow (update) Authenticated user can update their own profile.
+     * @allow (delete) Authenticated user can delete their own profile.
+     * @deny (create) If the user ID in the path doesn't match the authenticated user's ID.
+     * @deny (get) If the user ID in the path doesn't match the authenticated user's ID.
+     * @deny (update) If the user ID in the path doesn't match the authenticated user's ID.
+     * @deny (delete) If the user ID in the path doesn't match the authenticated user's ID.
+     * @principle Enforces document ownership for all operations on user profiles.
+     */
+    match /users/{userId} {
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false; // Listing all users is not permitted.
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to tasks owned by a specific user.
+     * @path /users/{userId}/tasks/{taskId}
+     * @allow (create) Authenticated user can create a task under their user ID.
+     * @allow (get) Authenticated user can read a task under their user ID.
+     * @allow (update) Authenticated user can update a task under their user ID.
+     * @allow (delete) Authenticated user can delete a task under their user ID.
+     * @deny (create) If the user ID in the path doesn't match the task's `assigneeId` or the authenticated user's ID.
+     * @deny (get) If the user ID in the path doesn't match the authenticated user's ID.
+     * @deny (update) If the user ID in the path doesn't match the authenticated user's ID.
+     * @deny (delete) If the user ID in the path doesn't match the authenticated user's ID.
+     * @principle Enforces document ownership for all operations on tasks.  Validates relational integrity between the task and its owner.
+     */
+    match /users/{userId}/tasks/{taskId} {
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.assigneeId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.assigneeId == resource.data.assigneeId;
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
