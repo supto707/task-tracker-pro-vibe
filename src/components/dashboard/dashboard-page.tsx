@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import type { Task, User, Commitment, TaskStatus } from "@/lib/types";
-import { initialTasks, user, commitments } from "@/lib/data";
+import React, { useState, useMemo, useEffect } from "react";
+import type { Task, Commitment, TaskStatus } from "@/lib/types";
 import {
   Bell,
   GanttChartSquare,
@@ -60,28 +59,50 @@ import { rescheduleTasksBasedOnAnalysis } from "@/ai/flows/reschedule-tasks-base
 import type { RescheduleTasksBasedOnAnalysisOutput } from "@/ai/flows/reschedule-tasks-based-on-analysis";
 import { format, parseISO } from "date-fns";
 import { CreateTaskForm } from "./create-task-form";
+import { useCollection, useFirebase, useMemoFirebase, useUser, initiateAnonymousSignIn, addDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
+import { collection, doc } from "firebase/firestore";
 
 const statusOrder: TaskStatus[] = ["In Progress", "To Do", "Completed"];
 
 export function DashboardPage() {
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const { firestore, auth } = useFirebase();
+  const { user, isUserLoading } = useUser();
+
+  const tasksCollection = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(firestore, 'users', user.uid, 'tasks');
+  }, [firestore, user]);
+
+  const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksCollection);
+  
+  const [commitments] = useState<Commitment[]>([]);
   const [isScheduling, setIsScheduling] = useState(false);
   const [schedulerResult, setSchedulerResult] = useState<RescheduleTasksBasedOnAnalysisOutput["rescheduledTasks"] | null>(null);
   const [isSchedulerDialogOpen, setIsSchedulerDialogOpen] = useState(false);
   const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false);
-
+  
   const { toast } = useToast();
 
-  const handleCreateTask = (newTask: Task) => {
-    setTasks((prev) => [newTask, ...prev]);
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [isUserLoading, user, auth]);
+
+  const handleCreateTask = (newTask: Omit<Task, 'id'>) => {
+    if (!tasksCollection) return;
+    
+    addDocumentNonBlocking(tasksCollection, newTask);
+    
     setIsCreateTaskOpen(false);
     toast({
       title: "Task Created",
       description: `Task "${newTask.title}" has been successfully created.`,
     });
   };
-
+  
   const handleSmartSchedule = async () => {
+    if (!tasks) return;
     setIsScheduling(true);
     try {
       const result = await rescheduleTasksBasedOnAnalysis({ tasks, commitments });
@@ -100,17 +121,13 @@ export function DashboardPage() {
   };
 
   const applyScheduledChanges = () => {
-    if (!schedulerResult) return;
+    if (!schedulerResult || !user) return;
 
-    const updatedTasks = tasks.map(task => {
-        const rescheduled = schedulerResult.find(rt => rt.id === task.id);
-        if (rescheduled) {
-            return { ...task, dueDate: rescheduled.newDueDate };
-        }
-        return task;
+    schedulerResult.forEach(rescheduledTask => {
+      const taskDocRef = doc(firestore, 'users', user.uid, 'tasks', rescheduledTask.id);
+      updateDocumentNonBlocking(taskDocRef, { dueDate: rescheduledTask.newDueDate });
     });
 
-    setTasks(updatedTasks);
     setIsSchedulerDialogOpen(false);
     toast({
         title: "Schedule Updated",
@@ -119,19 +136,23 @@ export function DashboardPage() {
   };
 
   const { completedCount, progress } = useMemo(() => {
+    if (!tasks) return { completedCount: 0, progress: 0 };
     const completed = tasks.filter((t) => t.status === "Completed").length;
     return {
       completedCount: completed,
-      progress: (completed / tasks.length) * 100,
+      progress: tasks.length > 0 ? (completed / tasks.length) * 100 : 0,
     };
   }, [tasks]);
   
   const tasksByStatus = useMemo(() => {
+    if (!tasks) return [];
     return statusOrder.map(status => ({
         title: status,
         tasks: tasks.filter(task => task.status === status),
     }));
   }, [tasks]);
+
+  const displayTasks = tasks ?? [];
 
   return (
     <TooltipProvider>
@@ -144,7 +165,7 @@ export function DashboardPage() {
           <div className="ml-auto flex items-center gap-2">
             <Dialog open={isCreateTaskOpen} onOpenChange={setIsCreateTaskOpen}>
               <DialogTrigger asChild>
-                <Button size="sm" className="gap-1">
+                <Button size="sm" className="gap-1" disabled={!user}>
                   <Plus className="h-4 w-4" />
                   Create Task
                 </Button>
@@ -161,7 +182,7 @@ export function DashboardPage() {
               variant="outline"
               size="sm"
               onClick={handleSmartSchedule}
-              disabled={isScheduling}
+              disabled={isScheduling || !tasks || tasks.length === 0}
             >
               <Wand2 className="h-4 w-4 mr-2" />
               {isScheduling ? "Analyzing..." : "Smart Schedule"}
@@ -170,8 +191,8 @@ export function DashboardPage() {
               <Bell className="h-4 w-4" />
             </Button>
             <Avatar className="h-8 w-8">
-              <AvatarImage src={user.avatar} alt={user.name} />
-              <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+              <AvatarImage src={user?.photoURL || undefined} />
+              <AvatarFallback>{user?.isAnonymous ? 'A' : 'U'}</AvatarFallback>
             </Avatar>
           </div>
         </header>
@@ -181,7 +202,7 @@ export function DashboardPage() {
             <CardHeader>
               <CardTitle>Project Progress</CardTitle>
               <CardDescription>
-                You've completed {completedCount} out of {tasks.length} tasks.
+                You've completed {completedCount} out of {displayTasks.length} tasks.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -218,19 +239,35 @@ export function DashboardPage() {
 
             <TabsContent value="board">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {tasksByStatus.map(({ title, tasks: statusTasks }) => (
-                  <div key={title}>
-                    <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                      {title}
-                      <Badge variant="secondary">{statusTasks.length}</Badge>
-                    </h2>
-                    <div className="space-y-4">
-                      {statusTasks.map((task) => (
-                        <TaskCard key={task.id} task={task} />
-                      ))}
+                {(areTasksLoading || isUserLoading) ? (
+                  Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="space-y-4">
+                      <div className="h-8 w-24 bg-muted rounded-md animate-pulse"></div>
+                      <div className="h-32 bg-muted rounded-md animate-pulse"></div>
+                      <div className="h-32 bg-muted rounded-md animate-pulse"></div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                ) : (
+                  tasksByStatus.map(({ title, tasks: statusTasks }) => (
+                    <div key={title}>
+                      <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                        {title}
+                        <Badge variant="secondary">{statusTasks.length}</Badge>
+                      </h2>
+                      <div className="space-y-4">
+                        {statusTasks.length > 0 ? (
+                          statusTasks.map((task) => (
+                            <TaskCard key={task.id} task={task} />
+                          ))
+                        ) : (
+                          <Card className="flex items-center justify-center h-32 border-dashed">
+                            <p className="text-sm text-muted-foreground">No tasks</p>
+                          </Card>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </TabsContent>
             
@@ -246,14 +283,28 @@ export function DashboardPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {tasks.map(task => (
-                                <TableRow key={task.id}>
-                                    <TableCell className="font-medium">{task.title}</TableCell>
-                                    <TableCell><Badge variant="outline">{task.status}</Badge></TableCell>
-                                    <TableCell className="capitalize">{task.priority}</TableCell>
-                                    <TableCell>{format(parseISO(task.dueDate), 'MMM d, yyyy')}</TableCell>
-                                </TableRow>
-                            ))}
+                            {(areTasksLoading || isUserLoading) ? (
+                              <TableRow>
+                                <TableCell colSpan={4} className="h-24 text-center">
+                                  Loading tasks...
+                                </TableCell>
+                              </TableRow>
+                            ) : displayTasks.length > 0 ? (
+                              displayTasks.map(task => (
+                                  <TableRow key={task.id}>
+                                      <TableCell className="font-medium">{task.title}</TableCell>
+                                      <TableCell><Badge variant="outline">{task.status}</Badge></TableCell>
+                                      <TableCell className="capitalize">{task.priority}</TableCell>
+                                      <TableCell>{format(parseISO(task.dueDate), 'MMM d, yyyy')}</TableCell>
+                                  </TableRow>
+                              ))
+                            ) : (
+                              <TableRow>
+                                <TableCell colSpan={4} className="h-24 text-center">
+                                  No tasks created yet.
+                                </TableCell>
+                              </TableRow>
+                            )}
                         </TableBody>
                     </Table>
                 </Card>
@@ -261,21 +312,29 @@ export function DashboardPage() {
              <TabsContent value="timeline">
               <Card>
                 <CardContent className="p-6">
-                    <div className="relative pl-6">
-                        <div className="absolute left-[30px] top-0 h-full w-0.5 bg-border -translate-x-1/2"></div>
-                        {tasks.sort((a,b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()).map((task, index) => (
-                            <div key={task.id} className="relative mb-8 flex items-center gap-6">
-                                <div className="z-10 flex h-8 w-14 items-center justify-center rounded-md bg-secondary text-secondary-foreground text-sm font-semibold">
-                                    {format(parseISO(task.dueDate), 'MMM d')}
-                                </div>
-                                <div className="absolute left-[30px] top-1/2 h-0.5 w-6 bg-border -translate-x-1/2"></div>
-                                <div className="flex-1">
-                                    <p className="font-medium">{task.title}</p>
-                                </div>
-                                <Badge variant={task.status === "Completed" ? "default" : "secondary"}>{task.status}</Badge>
-                            </div>
-                        ))}
-                    </div>
+                    {(areTasksLoading || isUserLoading) ? (
+                      <p>Loading timeline...</p>
+                    ) : displayTasks.length > 0 ? (
+                      <div className="relative pl-6">
+                          <div className="absolute left-[30px] top-0 h-full w-0.5 bg-border -translate-x-1/2"></div>
+                          {displayTasks.sort((a,b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()).map((task) => (
+                              <div key={task.id} className="relative mb-8 flex items-center gap-6">
+                                  <div className="z-10 flex h-8 w-14 items-center justify-center rounded-md bg-secondary text-secondary-foreground text-sm font-semibold">
+                                      {format(parseISO(task.dueDate), 'MMM d')}
+                                  </div>
+                                  <div className="absolute left-[30px] top-1/2 h-0.5 w-6 bg-border -translate-x-1/2"></div>
+                                  <div className="flex-1">
+                                      <p className="font-medium">{task.title}</p>
+                                  </div>
+                                  <Badge variant={task.status === "Completed" ? "default" : "secondary"}>{task.status}</Badge>
+                              </div>
+                          ))}
+                      </div>
+                    ) : (
+                      <div className="text-center text-muted-foreground py-8">
+                        No tasks on the timeline.
+                      </div>
+                    )}
                 </CardContent>
               </Card>
             </TabsContent>

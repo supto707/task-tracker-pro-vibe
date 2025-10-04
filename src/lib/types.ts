@@ -1,8 +1,7 @@
 export type User = {
   id: string;
-  name: string;
-  avatar: string;
-  role: 'Designer' | 'Developer' | 'Product Manager' | 'QA';
+  name?: string;
+  avatar?: string;
 };
 
 export type TaskStatus = 'To Do' | 'In Progress' | 'Completed';

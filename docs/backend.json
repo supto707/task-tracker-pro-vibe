@@ -10,6 +10,10 @@
           "type": "string",
           "description": "Unique identifier for the Task entity."
         },
+        "title": {
+          "type": "string",
+          "description": "The title of the task."
+        },
         "description": {
           "type": "string",
           "description": "Detailed description of the task."
@@ -21,24 +25,29 @@
         },
         "priority": {
           "type": "string",
-          "description": "Priority level of the task (e.g., High, Medium, Low)."
+          "description": "Priority level of the task.",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
         },
         "status": {
           "type": "string",
-          "description": "Current status of the task (e.g., To Do, In Progress, Completed)."
-        },
-        "assigneeId": {
-          "type": "string",
-          "description": "Reference to User entity that the task is assigned to. (Relationship: User 1:N Task)"
+          "description": "Current status of the task.",
+          "enum": [
+            "To Do",
+            "In Progress",
+            "Completed"
+          ]
         }
       },
       "required": [
         "id",
-        "description",
+        "title",
         "dueDate",
         "priority",
-        "status",
-        "assigneeId"
+        "status"
       ]
     },
     "User": {
@@ -59,23 +68,15 @@
           "type": "string",
           "description": "Email address of the user.",
           "format": "email"
-        },
-        "role": {
-          "type": "string",
-          "description": "Role of the user within the application."
         }
       },
       "required": [
-        "id",
-        "name",
-        "email",
-        "role"
+        "id"
       ]
     }
   },
   "auth": {
     "providers": [
-      "password",
       "anonymous"
     ]
   },

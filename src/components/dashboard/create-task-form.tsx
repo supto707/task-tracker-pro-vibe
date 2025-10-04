@@ -34,7 +34,7 @@ const formSchema = z.object({
 })
 
 interface CreateTaskFormProps {
-  onCreate: (task: Task) => void;
+  onCreate: (task: Omit<Task, 'id'>) => void;
 }
 
 export function CreateTaskForm({ onCreate }: CreateTaskFormProps) {
@@ -48,8 +48,7 @@ export function CreateTaskForm({ onCreate }: CreateTaskFormProps) {
   })
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    const newTask: Task = {
-        id: `task-${Date.now()}`,
+    const newTask: Omit<Task, 'id'> = {
         title: values.title,
         description: values.description || '',
         status: 'To Do' as TaskStatus,
@@ -57,6 +56,7 @@ export function CreateTaskForm({ onCreate }: CreateTaskFormProps) {
         dueDate: formatISO(values.dueDate),
     }
     onCreate(newTask)
+    form.reset();
   }
 
   return (
