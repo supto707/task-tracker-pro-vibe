@@ -1,84 +1,111 @@
 /**
- * @fileoverview Firestore Security Rules for Task Tracking App
+ * @fileoverview Firestore Security Rules for Task Tracking Application
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model. Each user has a dedicated
- * document in `/users/{userId}`, and all tasks are stored as subcollections
- * under their respective user document (`/users/{userId}/tasks/{taskId}`).
+ * This ruleset enforces a strict user-ownership model where each user has exclusive
+ * access to their profile data and tasks.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profile information.
- * - /users/{userId}/tasks/{taskId}: Stores task data for each user.
+ * - /users/{userId}: Stores user profile data, accessible only by the user.
+ * - /users/{userId}/tasks/{taskId}: Stores tasks owned by the user, accessible only by the user.
  *
  * Key Security Decisions:
- * - Users can only access their own profile data and tasks.
- * - Listing all users is disallowed for privacy reasons.
- * - Schema enforcement is relaxed to allow for rapid prototyping, but
- *   authorization-critical fields (like `assigneeId` in tasks and `id` in users)
- *   are validated for consistency with the path.
- * - Data required for authorization decisions (like ownership) is denormalized
- *   directly onto the documents to avoid costly `get()` calls.
+ * - Users can only create, read, update, and delete their own tasks and profile data.
+ * - Listing all users is disallowed.
+ *
+ * Denormalization for Authorization:
+ * The `tasks` collection is a subcollection of the `users` collection, which is
+ * critical for path-based authorization. The `userId` is implicitly denormalized
+ * onto each `task` document via its path.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile data.
+     * @description Manages access to user profile documents.
      * @path /users/{userId}
-     * @allow (create) Authenticated user can create their own profile.
-     * @allow (get) Authenticated user can read their own profile.
-     * @allow (update) Authenticated user can update their own profile.
-     * @allow (delete) Authenticated user can delete their own profile.
-     * @deny (create) If the user ID in the path doesn't match the authenticated user's ID.
-     * @deny (get) If the user ID in the path doesn't match the authenticated user's ID.
-     * @deny (update) If the user ID in the path doesn't match the authenticated user's ID.
-     * @deny (delete) If the user ID in the path doesn't match the authenticated user's ID.
+     * @allow (create) - User with UID 'user123' can create their profile at /users/user123 if request.auth.uid == 'user123'.
+     * @allow (get) - User with UID 'user123' can read their profile at /users/user123 if request.auth.uid == 'user123'.
+     * @allow (update) - User with UID 'user123' can update their profile at /users/user123 if request.auth.uid == 'user123'.
+     * @allow (delete) - User with UID 'user123' can delete their profile at /users/user123 if request.auth.uid == 'user123'.
+     * @deny (create) - User with UID 'user456' cannot create a profile at /users/user123.
+     * @deny (get) - User with UID 'user456' cannot read the profile at /users/user123.
+     * @deny (update) - User with UID 'user456' cannot update the profile at /users/user123.
+     * @deny (delete) - User with UID 'user456' cannot delete the profile at /users/user123.
      * @principle Enforces document ownership for all operations on user profiles.
      */
     match /users/{userId} {
+      // Check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Check if the requested user ID matches the authenticated user's ID.
       function isOwner(userId) {
         return request.auth.uid == userId;
       }
 
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
+      // Allow a user to create their own profile if the userId matches their auth.uid.
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
 
-      allow get: if isOwner(userId);
-      allow list: if false; // Listing all users is not permitted.
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isExistingOwner(userId);
+      // Allow a user to read their own profile.
+      allow get: if isSignedIn() && isOwner(userId);
+
+      // Allow a user to update their own profile, ensuring immutability of the id field.
+      allow update: if isSignedIn() && isOwner(userId) && resource.data.id == request.resource.data.id;
+
+      // Allow a user to delete their own profile.
+      allow delete: if isSignedIn() && isOwner(userId) && resource != null;
+
+      // Prevent listing of all users.
+      allow list: if false;
     }
 
     /**
-     * @description Controls access to tasks owned by a specific user.
+     * @description Manages access to task documents within a user's profile.
      * @path /users/{userId}/tasks/{taskId}
-     * @allow (create) Authenticated user can create a task under their user ID.
-     * @allow (get) Authenticated user can read a task under their user ID.
-     * @allow (update) Authenticated user can update a task under their user ID.
-     * @allow (delete) Authenticated user can delete a task under their user ID.
-     * @deny (create) If the user ID in the path doesn't match the task's `assigneeId` or the authenticated user's ID.
-     * @deny (get) If the user ID in the path doesn't match the authenticated user's ID.
-     * @deny (update) If the user ID in the path doesn't match the authenticated user's ID.
-     * @deny (delete) If the user ID in the path doesn't match the authenticated user's ID.
-     * @principle Enforces document ownership for all operations on tasks.  Validates relational integrity between the task and its owner.
+     * @allow (create) - User with UID 'user123' can create a task under /users/user123/tasks/task1 if request.auth.uid == 'user123'.
+     * @allow (get) - User with UID 'user123' can read a task under /users/user123/tasks/task1 if request.auth.uid == 'user123'.
+     * @allow (update) - User with UID 'user123' can update a task under /users/user123/tasks/task1 if request.auth.uid == 'user123'.
+     * @allow (delete) - User with UID 'user123' can delete a task under /users/user123/tasks/task1 if request.auth.uid == 'user123'.
+     * @allow (list) - User with UID 'user123' can list tasks under /users/user123/tasks if request.auth.uid == 'user123'.
+     * @deny (create) - User with UID 'user456' cannot create a task under /users/user123/tasks/task1.
+     * @deny (get) - User with UID 'user456' cannot read a task under /users/user123/tasks/task1.
+     * @deny (update) - User with UID 'user456' cannot update a task under /users/user123/tasks/task1.
+     * @deny (delete) - User with UID 'user456' cannot delete a task under /users/user123/tasks/task1.
+     * @principle Enforces document ownership for all operations on tasks.
      */
     match /users/{userId}/tasks/{taskId} {
+      // Check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Check if the requested user ID matches the authenticated user's ID.
       function isOwner(userId) {
         return request.auth.uid == userId;
       }
 
+      // A combined check for resource existence and ownership.
       function isExistingOwner(userId) {
         return isOwner(userId) && resource != null;
       }
 
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && request.resource.data.assigneeId == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.assigneeId == resource.data.assigneeId;
-      allow delete: if isExistingOwner(userId);
+      // Allow a user to create a task if they are signed in and it's under their user ID.
+      allow create: if isSignedIn() && isOwner(userId);
+
+      // Allow a user to read their own tasks.
+      allow get: if isSignedIn() && isOwner(userId);
+
+      // Allow a user to update their own tasks.
+      allow update: if isSignedIn() && isExistingOwner(userId);
+
+      // Allow a user to delete their own tasks.
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+
+      // Allow the owner to list their own tasks.
+      allow list: if isSignedIn() && isOwner(userId);
     }
   }
 }
