@@ -136,13 +136,35 @@ export function DashboardPage() {
     });
   };
 
-  const handleUpdateTaskStatus = (taskId: string, status: TaskStatus) => {
-    if(!user) return;
+  const handleUpdateTaskStatus = (taskId: string, newStatus: TaskStatus) => {
+    if(!user || !tasks) return;
+    const task = tasks.find(t => t.id === taskId);
+    if (!task) return;
+    const currentStatus = task.status;
+
+    if (currentStatus === 'Completed') {
+      toast({
+        variant: "destructive",
+        title: "Invalid Status Change",
+        description: "Completed tasks cannot be changed to any other status.",
+      });
+      return;
+    }
+
+    if (currentStatus === 'In Progress' && newStatus === 'To Do') {
+      toast({
+        variant: "destructive",
+        title: "Invalid Status Change",
+        description: "In-progress tasks cannot be moved back to 'To Do'.",
+      });
+      return;
+    }
+
     const taskDocRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
-    updateDocumentNonBlocking(taskDocRef, { status });
+    updateDocumentNonBlocking(taskDocRef, { status: newStatus });
      toast({
         title: "Task Status Updated",
-        description: `The task status has been changed to "${status}".`,
+        description: `The task status has been changed to "${newStatus}".`,
     });
   };
 

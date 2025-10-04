@@ -57,6 +57,12 @@ export function TaskCard({ task, onEdit, onDelete, onStatusChange }: TaskCardPro
   const dueDate = new Date(task.dueDate);
   const isOverdue = new Date() > dueDate && task.status !== "Completed";
 
+  const canChangeTo = (newStatus: TaskStatus): boolean => {
+    if (task.status === 'Completed') return false;
+    if (task.status === 'In Progress' && newStatus === 'To Do') return false;
+    return true;
+  }
+
   return (
     <Card className="group transition-all hover:shadow-md hover:shadow-primary/20 hover:-translate-y-1">
       <CardHeader className="flex flex-row items-center justify-between p-4">
@@ -78,9 +84,21 @@ export function TaskCard({ task, onEdit, onDelete, onStatusChange }: TaskCardPro
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>Change Status</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
-                  <DropdownMenuItem onClick={() => onStatusChange('To Do')}>To Do</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onStatusChange('In Progress')}>In Progress</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onStatusChange('Completed')}>Completed</DropdownMenuItem>
+                  <DropdownMenuItem 
+                    disabled={!canChangeTo('To Do')}
+                    onClick={() => onStatusChange('To Do')}>
+                      To Do
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    disabled={!canChangeTo('In Progress')}
+                    onClick={() => onStatusChange('In Progress')}>
+                      In Progress
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    disabled={!canChangeTo('Completed')}
+                    onClick={() => onStatusChange('Completed')}>
+                      Completed
+                  </DropdownMenuItem>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
               <DropdownMenuSeparator />
